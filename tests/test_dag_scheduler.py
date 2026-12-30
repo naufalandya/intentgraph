@@ -108,6 +108,19 @@ def test_detects_mutex_conflicts_and_breaks_cycles_preserving_strong_edges() -> 
     assert order.index("cek_resi") < order.index("refund")
 
 
+def test_soft_sequential_connector_cannot_delay_safety_tier0_behind_low_priority() -> None:
+    specs = {
+        "cek_promo": IntentSpec("cek_promo", priority_tier=3),
+        "blokir_kartu": IntentSpec("blokir_kartu", priority_tier=0, is_mutating=True),
+    }
+    nodes = {"cek_promo": _node("cek_promo", mention=1), "blokir_kartu": _node("blokir_kartu", mention=2)}
+    # User said "Cek promo bulan ini, lalu blokir kartu debit saya yang hilang"
+    soft_seq = [DependencyEdge("cek_promo", "blokir_kartu", DependencyType.DISCOURSE_SEQUENTIAL)]
+    res = PriorityDAGScheduler().schedule(nodes, specs, soft_seq, auth_verified=True)
+    order = [n.intent_key for n in res.ordered_plan]
+    assert order == ["blokir_kartu", "cek_promo"]
+
+
 @pytest.mark.parametrize("seed", range(50))
 def test_random_10_intent_dags_guarantee_zero_dependency_violations(seed: int) -> None:
     """Property test: across 50 random 10-intent graphs (including cycles + auth gates),

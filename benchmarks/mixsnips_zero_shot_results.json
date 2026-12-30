@@ -5,8 +5,34 @@
   "recall": 0.7911,
   "micro_f1": 0.848,
   "exact_set_accuracy": 0.623,
-  "p50_ms": 0.645,
-  "p95_ms": 0.947,
-  "throughput_req_per_sec": 1508.0,
-  "total_wall_seconds": 1.46
+  "p50_ms": 0.667,
+  "p95_ms": 1.003,
+  "throughput_req_per_sec": 1436.6,
+  "total_wall_seconds": 1.53,
+  "by_intent_count_k": {
+    "1": {
+      "utterances": 450,
+      "precision": 0.8868,
+      "recall": 0.8533,
+      "micro_f1": 0.8698,
+      "exact_set_accuracy": 0.8533,
+      "p50_ms": 0.395
+    },
+    "2": {
+      "utterances": 1249,
+      "precision": 0.9108,
+      "recall": 0.8179,
+      "micro_f1": 0.8618,
+      "exact_set_accuracy": 0.6509,
+      "p50_ms": 0.67
+    },
+    "3": {
+      "utterances": 500,
+      "precision": 0.9286,
+      "recall": 0.728,
+      "micro_f1": 0.8161,
+      "exact_set_accuracy": 0.346,
+      "p50_ms": 0.814
+    }
+  }
 }

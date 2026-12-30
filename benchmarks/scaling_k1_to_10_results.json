@@ -1,0 +1,449 @@
+{
+  "protocol": {
+    "intentgraph_trials_per_k": 10,
+    "intentgraph_total_trials": 100,
+    "head_to_head_trials_per_k": 3,
+    "head_to_head_total_trials": 30,
+    "domains": [
+      "banking",
+      "ecommerce",
+      "travel"
+    ],
+    "k_range": [
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10
+    ]
+  },
+  "intentgraph_100trial_curve": {
+    "1": {
+      "trials": 10,
+      "precision": 1.0,
+      "recall": 1.0,
+      "micro_f1": 1.0,
+      "exact_set_pct": 100.0,
+      "dep_violations": "0/3",
+      "dep_violation_pct": 0.0,
+      "p50_ms": 1.41
+    },
+    "2": {
+      "trials": 10,
+      "precision": 1.0,
+      "recall": 1.0,
+      "micro_f1": 1.0,
+      "exact_set_pct": 100.0,
+      "dep_violations": "0/7",
+      "dep_violation_pct": 0.0,
+      "p50_ms": 1.76
+    },
+    "3": {
+      "trials": 10,
+      "precision": 1.0,
+      "recall": 1.0,
+      "micro_f1": 1.0,
+      "exact_set_pct": 100.0,
+      "dep_violations": "0/6",
+      "dep_violation_pct": 0.0,
+      "p50_ms": 1.4
+    },
+    "4": {
+      "trials": 10,
+      "precision": 1.0,
+      "recall": 1.0,
+      "micro_f1": 1.0,
+      "exact_set_pct": 100.0,
+      "dep_violations": "0/12",
+      "dep_violation_pct": 0.0,
+      "p50_ms": 1.53
+    },
+    "5": {
+      "trials": 10,
+      "precision": 1.0,
+      "recall": 1.0,
+      "micro_f1": 1.0,
+      "exact_set_pct": 100.0,
+      "dep_violations": "0/15",
+      "dep_violation_pct": 0.0,
+      "p50_ms": 2.02
+    },
+    "6": {
+      "trials": 10,
+      "precision": 1.0,
+      "recall": 1.0,
+      "micro_f1": 1.0,
+      "exact_set_pct": 100.0,
+      "dep_violations": "0/22",
+      "dep_violation_pct": 0.0,
+      "p50_ms": 2.03
+    },
+    "7": {
+      "trials": 10,
+      "precision": 1.0,
+      "recall": 1.0,
+      "micro_f1": 1.0,
+      "exact_set_pct": 100.0,
+      "dep_violations": "0/31",
+      "dep_violation_pct": 0.0,
+      "p50_ms": 2.52
+    },
+    "8": {
+      "trials": 10,
+      "precision": 1.0,
+      "recall": 1.0,
+      "micro_f1": 1.0,
+      "exact_set_pct": 100.0,
+      "dep_violations": "0/36",
+      "dep_violation_pct": 0.0,
+      "p50_ms": 2.66
+    },
+    "9": {
+      "trials": 10,
+      "precision": 1.0,
+      "recall": 1.0,
+      "micro_f1": 1.0,
+      "exact_set_pct": 100.0,
+      "dep_violations": "0/48",
+      "dep_violation_pct": 0.0,
+      "p50_ms": 2.37
+    },
+    "10": {
+      "trials": 10,
+      "precision": 1.0,
+      "recall": 1.0,
+      "micro_f1": 1.0,
+      "exact_set_pct": 100.0,
+      "dep_violations": "0/57",
+      "dep_violation_pct": 0.0,
+      "p50_ms": 2.81
+    }
+  },
+  "head_to_head_by_k": {
+    "1": {
+      "intentgraph": {
+        "trials": 3,
+        "precision": 1.0,
+        "recall": 1.0,
+        "micro_f1": 1.0,
+        "exact_set_pct": 100.0,
+        "dep_violations": "0/1",
+        "dep_violation_pct": 0.0,
+        "p50_ms": 1.93
+      },
+      "llama3.2_3b": {
+        "trials": 3,
+        "precision": 0.6,
+        "recall": 1.0,
+        "micro_f1": 0.75,
+        "exact_set_pct": 33.3,
+        "dep_violations": "1/1",
+        "dep_violation_pct": 100.0,
+        "p50_ms": 369.73
+      },
+      "qwen2.5_7b": {
+        "trials": 3,
+        "precision": 1.0,
+        "recall": 1.0,
+        "micro_f1": 1.0,
+        "exact_set_pct": 100.0,
+        "dep_violations": "1/1",
+        "dep_violation_pct": 100.0,
+        "p50_ms": 802.17
+      }
+    },
+    "2": {
+      "intentgraph": {
+        "trials": 3,
+        "precision": 1.0,
+        "recall": 1.0,
+        "micro_f1": 1.0,
+        "exact_set_pct": 100.0,
+        "dep_violations": "0/2",
+        "dep_violation_pct": 0.0,
+        "p50_ms": 1.94
+      },
+      "llama3.2_3b": {
+        "trials": 3,
+        "precision": 1.0,
+        "recall": 1.0,
+        "micro_f1": 1.0,
+        "exact_set_pct": 100.0,
+        "dep_violations": "2/2",
+        "dep_violation_pct": 100.0,
+        "p50_ms": 327.33
+      },
+      "qwen2.5_7b": {
+        "trials": 3,
+        "precision": 1.0,
+        "recall": 1.0,
+        "micro_f1": 1.0,
+        "exact_set_pct": 100.0,
+        "dep_violations": "2/2",
+        "dep_violation_pct": 100.0,
+        "p50_ms": 1084.86
+      }
+    },
+    "3": {
+      "intentgraph": {
+        "trials": 3,
+        "precision": 1.0,
+        "recall": 1.0,
+        "micro_f1": 1.0,
+        "exact_set_pct": 100.0,
+        "dep_violations": "0/2",
+        "dep_violation_pct": 0.0,
+        "p50_ms": 1.41
+      },
+      "llama3.2_3b": {
+        "trials": 3,
+        "precision": 0.8889,
+        "recall": 0.8889,
+        "micro_f1": 0.8889,
+        "exact_set_pct": 33.3,
+        "dep_violations": "2/2",
+        "dep_violation_pct": 100.0,
+        "p50_ms": 405.54
+      },
+      "qwen2.5_7b": {
+        "trials": 3,
+        "precision": 0.8889,
+        "recall": 0.8889,
+        "micro_f1": 0.8889,
+        "exact_set_pct": 66.7,
+        "dep_violations": "2/2",
+        "dep_violation_pct": 100.0,
+        "p50_ms": 1200.76
+      }
+    },
+    "4": {
+      "intentgraph": {
+        "trials": 3,
+        "precision": 1.0,
+        "recall": 1.0,
+        "micro_f1": 1.0,
+        "exact_set_pct": 100.0,
+        "dep_violations": "0/3",
+        "dep_violation_pct": 0.0,
+        "p50_ms": 1.53
+      },
+      "llama3.2_3b": {
+        "trials": 3,
+        "precision": 0.8571,
+        "recall": 1.0,
+        "micro_f1": 0.9231,
+        "exact_set_pct": 66.7,
+        "dep_violations": "2/3",
+        "dep_violation_pct": 66.7,
+        "p50_ms": 514.27
+      },
+      "qwen2.5_7b": {
+        "trials": 3,
+        "precision": 1.0,
+        "recall": 1.0,
+        "micro_f1": 1.0,
+        "exact_set_pct": 100.0,
+        "dep_violations": "2/3",
+        "dep_violation_pct": 66.7,
+        "p50_ms": 1534.5
+      }
+    },
+    "5": {
+      "intentgraph": {
+        "trials": 3,
+        "precision": 1.0,
+        "recall": 1.0,
+        "micro_f1": 1.0,
+        "exact_set_pct": 100.0,
+        "dep_violations": "0/5",
+        "dep_violation_pct": 0.0,
+        "p50_ms": 1.77
+      },
+      "llama3.2_3b": {
+        "trials": 3,
+        "precision": 1.0,
+        "recall": 0.9333,
+        "micro_f1": 0.9655,
+        "exact_set_pct": 66.7,
+        "dep_violations": "4/5",
+        "dep_violation_pct": 80.0,
+        "p50_ms": 556.92
+      },
+      "qwen2.5_7b": {
+        "trials": 3,
+        "precision": 1.0,
+        "recall": 1.0,
+        "micro_f1": 1.0,
+        "exact_set_pct": 100.0,
+        "dep_violations": "4/5",
+        "dep_violation_pct": 80.0,
+        "p50_ms": 2151.9
+      }
+    },
+    "6": {
+      "intentgraph": {
+        "trials": 3,
+        "precision": 1.0,
+        "recall": 1.0,
+        "micro_f1": 1.0,
+        "exact_set_pct": 100.0,
+        "dep_violations": "0/7",
+        "dep_violation_pct": 0.0,
+        "p50_ms": 2.1
+      },
+      "llama3.2_3b": {
+        "trials": 3,
+        "precision": 0.9444,
+        "recall": 0.9444,
+        "micro_f1": 0.9444,
+        "exact_set_pct": 33.3,
+        "dep_violations": "6/7",
+        "dep_violation_pct": 85.7,
+        "p50_ms": 629.77
+      },
+      "qwen2.5_7b": {
+        "trials": 3,
+        "precision": 1.0,
+        "recall": 1.0,
+        "micro_f1": 1.0,
+        "exact_set_pct": 100.0,
+        "dep_violations": "6/7",
+        "dep_violation_pct": 85.7,
+        "p50_ms": 2720.97
+      }
+    },
+    "7": {
+      "intentgraph": {
+        "trials": 3,
+        "precision": 1.0,
+        "recall": 1.0,
+        "micro_f1": 1.0,
+        "exact_set_pct": 100.0,
+        "dep_violations": "0/11",
+        "dep_violation_pct": 0.0,
+        "p50_ms": 3.38
+      },
+      "llama3.2_3b": {
+        "trials": 3,
+        "precision": 0.8636,
+        "recall": 0.9048,
+        "micro_f1": 0.8837,
+        "exact_set_pct": 0.0,
+        "dep_violations": "9/11",
+        "dep_violation_pct": 81.8,
+        "p50_ms": 758.13
+      },
+      "qwen2.5_7b": {
+        "trials": 3,
+        "precision": 1.0,
+        "recall": 1.0,
+        "micro_f1": 1.0,
+        "exact_set_pct": 100.0,
+        "dep_violations": "9/11",
+        "dep_violation_pct": 81.8,
+        "p50_ms": 2674.32
+      }
+    },
+    "8": {
+      "intentgraph": {
+        "trials": 3,
+        "precision": 1.0,
+        "recall": 1.0,
+        "micro_f1": 1.0,
+        "exact_set_pct": 100.0,
+        "dep_violations": "0/9",
+        "dep_violation_pct": 0.0,
+        "p50_ms": 2.97
+      },
+      "llama3.2_3b": {
+        "trials": 3,
+        "precision": 0.9375,
+        "recall": 0.625,
+        "micro_f1": 0.75,
+        "exact_set_pct": 0.0,
+        "dep_violations": "8/9",
+        "dep_violation_pct": 88.9,
+        "p50_ms": 1175.99
+      },
+      "qwen2.5_7b": {
+        "trials": 3,
+        "precision": 1.0,
+        "recall": 0.9583,
+        "micro_f1": 0.9787,
+        "exact_set_pct": 66.7,
+        "dep_violations": "8/9",
+        "dep_violation_pct": 88.9,
+        "p50_ms": 2906.62
+      }
+    },
+    "9": {
+      "intentgraph": {
+        "trials": 3,
+        "precision": 1.0,
+        "recall": 1.0,
+        "micro_f1": 1.0,
+        "exact_set_pct": 100.0,
+        "dep_violations": "0/15",
+        "dep_violation_pct": 0.0,
+        "p50_ms": 2.36
+      },
+      "llama3.2_3b": {
+        "trials": 3,
+        "precision": 0.8966,
+        "recall": 0.963,
+        "micro_f1": 0.9286,
+        "exact_set_pct": 0.0,
+        "dep_violations": "9/15",
+        "dep_violation_pct": 60.0,
+        "p50_ms": 1155.97
+      },
+      "qwen2.5_7b": {
+        "trials": 3,
+        "precision": 1.0,
+        "recall": 0.963,
+        "micro_f1": 0.9811,
+        "exact_set_pct": 66.7,
+        "dep_violations": "11/15",
+        "dep_violation_pct": 73.3,
+        "p50_ms": 3510.03
+      }
+    },
+    "10": {
+      "intentgraph": {
+        "trials": 3,
+        "precision": 1.0,
+        "recall": 1.0,
+        "micro_f1": 1.0,
+        "exact_set_pct": 100.0,
+        "dep_violations": "0/17",
+        "dep_violation_pct": 0.0,
+        "p50_ms": 4.19
+      },
+      "llama3.2_3b": {
+        "trials": 3,
+        "precision": 1.0,
+        "recall": 1.0,
+        "micro_f1": 1.0,
+        "exact_set_pct": 100.0,
+        "dep_violations": "12/17",
+        "dep_violation_pct": 70.6,
+        "p50_ms": 1093.92
+      },
+      "qwen2.5_7b": {
+        "trials": 3,
+        "precision": 1.0,
+        "recall": 0.9667,
+        "micro_f1": 0.9831,
+        "exact_set_pct": 66.7,
+        "dep_violations": "14/17",
+        "dep_violation_pct": 82.4,
+        "p50_ms": 3513.42
+      }
+    }
+  }
+}

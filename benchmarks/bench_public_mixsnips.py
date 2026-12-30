@@ -36,6 +36,7 @@ def main() -> None:
     orch.plan(rows[0]["text"], MIXSNIPS_SPECS, auth_verified=True)
 
     tp = fp = fn = exact = 0
+    by_k: dict[int, dict[str, Any]] = {}
     lats: list[float] = []
     t_start = time.perf_counter()
 
@@ -48,6 +49,15 @@ def main() -> None:
             if amb.intent_key:
                 pred_set.add(amb.intent_key)
         gold_set = set(r["intents"])
+        k = len(gold_set)
+        bk = by_k.setdefault(k, {"count": 0, "tp": 0, "fp": 0, "fn": 0, "exact": 0, "lats": []})
+        bk["count"] += 1
+        bk["tp"] += len(pred_set & gold_set)
+        bk["fp"] += len(pred_set - gold_set)
+        bk["fn"] += len(gold_set - pred_set)
+        if pred_set == gold_set:
+            bk["exact"] += 1
+        bk["lats"].append(plan.latency_ms)
 
         tp += len(pred_set & gold_set)
         fp += len(pred_set - gold_set)
@@ -61,6 +71,20 @@ def main() -> None:
     f1 = 2 * prec * rec / max(1e-9, prec + rec)
     arr = np.array(lats)
 
+    by_k_summary = {}
+    for k, bk in sorted(by_k.items()):
+        kp = bk["tp"] / max(1, bk["tp"] + bk["fp"])
+        kr = bk["tp"] / max(1, bk["tp"] + bk["fn"])
+        kf1 = 2 * kp * kr / max(1e-9, kp + kr)
+        by_k_summary[str(k)] = {
+            "utterances": bk["count"],
+            "precision": round(kp, 4),
+            "recall": round(kr, 4),
+            "micro_f1": round(kf1, 4),
+            "exact_set_accuracy": round(bk["exact"] / max(1, bk["count"]), 4),
+            "p50_ms": round(float(np.percentile(bk["lats"], 50)), 3),
+        }
+
     summary = {
         "dataset": "MixSNIPS_clean (test.txt, zero-shot, zero fine-tuning)",
         "total_utterances": len(rows),
@@ -72,6 +96,7 @@ def main() -> None:
         "p95_ms": round(float(np.percentile(arr, 95)), 3),
         "throughput_req_per_sec": round(len(rows) / wall, 1),
         "total_wall_seconds": round(wall, 2),
+        "by_intent_count_k": by_k_summary,
     }
     (ROOT / "benchmarks" / "mixsnips_zero_shot_results.json").write_text(
         json.dumps(summary, indent=2) + "\n", encoding="utf-8"

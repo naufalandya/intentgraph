@@ -114,7 +114,16 @@ class PriorityDAGScheduler:
                     _add_edge(DependencyEdge(dep, key, DependencyType.SCHEMA_PREREQ))
 
         # 3. Utterance-inferred discourse edges (sequential / conditional)
+        # Safety Preemption Invariant: a soft DISCOURSE_SEQUENTIAL connector ("lalu", "terus")
+        # must NEVER delay a Safety/Emergency or Urgent intent (priority_tier <= 1) behind a lower-priority node.
         for de in discourse_edges:
+            if de.edge_type == DependencyType.DISCOURSE_SEQUENTIAL:
+                src_spec = specs_by_key.get(de.source)
+                tgt_spec = specs_by_key.get(de.target)
+                src_tier = src_spec.priority_tier if src_spec else 2
+                tgt_tier = tgt_spec.priority_tier if tgt_spec else 2
+                if tgt_tier <= 1 and src_tier > tgt_tier:
+                    continue
             _add_edge(de)
 
         # 4. Detect mutual exclusion conflicts (`mutex_with`)
