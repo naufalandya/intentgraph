@@ -88,6 +88,9 @@ Evaluated on [bench_10intent_vs_ollama.py](benchmarks/bench_10intent_vs_ollama.p
 - **4-Way Triage:** Cleanly separates `ACTIONABLE` (with missing `required_slots` detection), `AMBIGUOUS` (deictic underspecification & competing-intent margin collapse with clarification prompts), `IRRELEVANT` (OOD noise & greetings), and `CONTROL` (mid-stream cancel/reprioritize).
 - **Lexicographic Priority DAG & Parallel Wave Scheduler:** Auto-injects `verify_identity` (`AUTH_GATE`) before `requires_auth=True` intents, enforces `depends_on` & conditional edges, enforces Safety Preemption (soft `"lalu"` never delays Tier-0 emergencies behind Tier-3 promos), detects `mutex_with` conflicts, breaks cycles safely, emits `rank_reason` explainability, and exports Mermaid diagrams (`plan.to_mermaid()`).
 - **Production-Hardened Stateful Tracker:** Thread-safe `RLock`, bounded LRU+TTL `InMemorySessionStore`, crash-safe WAL `SQLiteSessionStore`, webhook `idempotency_key` deduplication, conditional branch pruning (`IntentStatus.SKIPPED`), localized failure isolation & `retry_intent`, append-only `SessionEvent` audit log, and Prometheus `/metrics`.
+- **Open Intent Discovery (`OpenIntentDiscoverer`):** Pure-NumPy spherical cosine-graph clustering over accumulated OOD logs (`orch.ood_buffer` / `POST /v1/discover`) to surface emerging unlabeled intents with TF-IDF keywords and ready-to-register `IntentSpec` suggestions.
+- **Pluggable Slot Extraction (`SlotExtractor`):** Built-in extensible `RegexSlotExtractor` plus `CompositeSlotExtractor` port for plugging in GLiNER ONNX, spaCy, or custom domain NER.
+- **Sub-50ms Zero-Config Auto-Calibration (`TriageCalibrator.fit()`):** Optimizes `min_cosine_floor` and `ambiguity_margin` in one batched ONNX pass (`POST /v1/calibrate`) from a handful of labeled examples—zero neural retraining required.
 - **Optional Stage-2 LLM Disambiguator:** Plug in `OpenAICompatibleDisambiguator` (`Ollama`, `vLLM`, `OpenAI`, `LiteLLM`) invoked strictly on `AMBIGUOUS` spans.
 
 ---
@@ -194,10 +197,29 @@ p2 = orch.mark_completed(
 p3 = orch.mark_completed("sess-42", "verify_identity", result_summary="OTP verified")
 ```
 
-### 3. HTTP Microservice & CLI
+### 3. Open Intent Discovery, Custom Slots & Zero-Config Auto-Calibration (`v0.3.0`)
+
+```python
+from intentgraph import CalibrationSample, CompositeSlotExtractor, RegexSlotExtractor
+
+# Plug custom regex or external NER (GLiNER / spaCy) into the decomposer & tracker
+slots = CompositeSlotExtractor([RegexSlotExtractor(extra_patterns={"bpjs_id": r"\bBPJS-(\d{10,13})\b"})])
+
+# Auto-calibrate OOD & ambiguity thresholds in <50ms from labeled examples (zero retraining)
+cal_report = orch.calibrate(specs, [
+    CalibrationSample("Tolong cek resi #8812", "cek_resi"),
+    CalibrationSample("Resep soto betawi", None),
+], apply=True)
+
+# Discover emerging unlabeled intents from accumulated OOD logs
+disc_report = orch.discover_emerging_intents(similarity_threshold=0.45, min_cluster_size=3)
+new_specs = disc_report.suggested_specs()  # ready-to-register IntentSpecs!
+```
+
+### 4. HTTP Microservice & CLI
 
 ```bash
-# FastAPI sidecar: /v1/plan, /v1/sessions/{id}/turn, /complete, /fail, /retry, /events, /metrics, /v1/telemetry, /health
+# FastAPI sidecar: /v1/plan, /v1/sessions/{id}/turn, /complete, /fail, /retry, /events, /v1/discover, /v1/calibrate, /metrics, /health
 intentgraph serve --artifact-dir artifacts --host 127.0.0.1 --port 8091
 
 # CLI planning with Mermaid DAG output
@@ -212,6 +234,7 @@ intentgraph plan "Cek saldo dulu lalu transfer dana ke BCA" --specs specs.json -
 - **[Live Input & Output Examples](docs/EXAMPLES.md)** — Real JSON payloads, Mermaid DAG output, 4-turn stateful slot propagation & conditional `SKIPPED` pruning walkthrough, and HTTP `curl` examples.
 - **[Scaling Degradation Study ($K = 1 \dots 10$)](docs/SCALING_BENCHMARK.md)** — Exact per-$K$ accuracy, DAG violation, and latency curves (`intentgraph` vs `llama3.2:3b` vs `qwen2.5:7b` + `MixSNIPS_clean` per-$K$ breakdown).
 - **[Architecture & R&D Analysis](docs/ARCHITECTURE_AND_RD.md)** — Five-pillar internals, Kahn's priority tuple, cycle breaking, and honest trade-offs.
+- **[Competitive Analysis](docs/COMPETITIVE_ANALYSIS.md)** — Objective comparison against `aurelio-labs/semantic-router`, `RasaHQ/rasa`, `thuiar/TEXTOIR`, `open-intent-classifier`, and bipartite graph methods.
 - **[Production Deployment & Operations Guide](docs/PRODUCTION_GUIDE.md)** — WAL SQLite vs LRU/TTL stores, webhook idempotency, conditional pruning, adversarial bounds, and Prometheus alerting.
 
 ---
@@ -219,7 +242,7 @@ intentgraph plan "Cek saldo dulu lalu transfer dana ke BCA" --specs specs.json -
 ## Testing & Reproducing Benchmarks
 
 ```bash
-# Full verification suite (87 unit, 50 randomized 10-intent DAG property, SQLite persistence, concurrency, adversarial & API tests)
+# Full verification suite (92 unit, 50 randomized 10-intent DAG property, SQLite persistence, concurrency, discovery, calibration, adversarial & API tests)
 pytest -v
 
 # Reproduce official MixSNIPS_clean (2,199 utterances, K=1..3 breakdown)

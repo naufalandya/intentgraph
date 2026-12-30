@@ -3,6 +3,7 @@ from __future__ import annotations
 import re
 
 from intentgraph.domain.models import ClauseSpan, DiscourseRelation
+from intentgraph.domain.slots import RegexSlotExtractor, SlotExtractor, extract_slots
 
 # Strip invisible Unicode zero-width / BiDi / control characters for adversarial hygiene
 _INVISIBLE_CTRL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\u200b-\u200f\u202a-\u202e\ufeff]")
@@ -61,28 +62,6 @@ _ORDINAL_PATTERNS: tuple[tuple[re.Pattern[str], int], ...] = (
 )
 
 _URGENT_SUFFIX_RE = re.compile(r"\b(?:dulu\s+ya|duluan|sekarang\s+juga|segera|asap|right\s+now|first)\b", re.IGNORECASE)
-
-# Lightweight deterministic bilingual slot extractors (IDs must contain at least one digit!)
-_SLOT_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
-    ("order_id", re.compile(r"(?:#|(?:order|pesanan)\s*(?:id|no\.?|nomor)?\s*[:#]?\s*|resi\s*(?:jne|jnt|sicepat|anteraja|pos)?\s*[:#]?\s*|booking\s*(?:code|kode)?\s*[:#]?\s*|no\.?\s+)((?=[A-Z0-9-]*\d)[A-Z0-9-]{4,14})\b", re.IGNORECASE)),
-    ("email", re.compile(r"\b([a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,})\b")),
-    ("phone", re.compile(r"\b((?:\+62|62|08)[0-9\-]{8,14})\b")),
-    ("size", re.compile(r"\b(?:ukuran|size)\s*(XXXL|XXL|XL|XS|S|M|L|\d{2})\b", re.IGNORECASE)),
-    ("party_size", re.compile(r"\b(\d{1,2})\s*(?:orang|org|pax|guests?|people|kursi|meja)\b", re.IGNORECASE)),
-    ("amount", re.compile(r"\b((?:Rp\.?\s*[\d.,]+(?:\s*(?:rb|ribu|jt|juta))?)|(?:\$\s*[\d.,]+))\b", re.IGNORECASE)),
-    ("date_ref", re.compile(r"\b(hari\s+ini|besok|lusa|minggu\s+depan|senin|selasa|rabu|kamis|jumat|sabtu|minggu|today|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday|\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?)\b", re.IGNORECASE)),
-    ("city", re.compile(r"\b(?:ke|di|from|to|in)\s+(Jakarta|Bandung|Surabaya|Semarang|Yogyakarta|Jogja|Medan|Bali|Denpasar|Makassar|Bekasi|Tangerang|Depok|Bogor|Malang|Singapore|Tokyo|Boston|New\s+York|London|Paris)\b", re.IGNORECASE)),
-)
-
-
-def extract_slots(text: str) -> dict[str, str]:
-    """Deterministically extract common operational slots (order/tracking IDs, sizes, dates, cities, etc.)."""
-    slots: dict[str, str] = {}
-    for name, pat in _SLOT_PATTERNS:
-        m = pat.search(text)
-        if m:
-            slots[name] = m.group(1).strip()
-    return slots
 
 
 def _detect_explicit_rank(text: str) -> int | None:
@@ -193,9 +172,16 @@ class DiscourseClauseDecomposer:
     Enforces input length and clause-count bounds against adversarial/DoS payloads.
     """
 
-    def __init__(self, *, max_text_chars: int = 8192, max_clauses: int = 32) -> None:
+    def __init__(
+        self,
+        *,
+        max_text_chars: int = 8192,
+        max_clauses: int = 32,
+        slot_extractor: SlotExtractor | None = None,
+    ) -> None:
         self.max_text_chars = max_text_chars
         self.max_clauses = max_clauses
+        self.slot_extractor: SlotExtractor = slot_extractor or RegexSlotExtractor()
 
     def decompose(self, text: str) -> list[ClauseSpan]:
         if not text or not text.strip():
@@ -255,7 +241,7 @@ class DiscourseClauseDecomposer:
                         marker=marker,
                         condition_text=cond_txt,
                         explicit_priority_rank=explicit_rank,
-                        extracted_slots=extract_slots(ctext),
+                        extracted_slots=self.slot_extractor.extract(ctext),
                     )
                 )
                 span_counter += 1

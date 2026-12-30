@@ -88,6 +88,12 @@ class OnnxIntentScorer:
     def min_cosine_floor(self) -> float:
         return self._min_cosine_floor
 
+    def encode_texts(self, texts: list[str]) -> np.ndarray:
+        """Encode arbitrary utterances into L2-normalized 256-D multilingual embeddings (CPU)."""
+        if not texts:
+            return np.zeros((0, 256), dtype=np.float32)
+        return _l2_normalize(self.backbone.encode(texts)).astype(np.float32)
+
     def _get_or_encode_rules(
         self, specs: list[IntentSpec]
     ) -> tuple[list[str], np.ndarray, np.ndarray, list[set[str]], list[set[str]]]:

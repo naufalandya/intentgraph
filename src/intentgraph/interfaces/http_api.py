@@ -57,6 +57,24 @@ class RetryRequest(BaseModel):
     intent_key: str = Field(..., min_length=1)
 
 
+class DiscoverRequest(BaseModel):
+    utterances: list[str] | None = None
+    similarity_threshold: float = Field(0.45, ge=0.1, le=0.99)
+    min_cluster_size: int = Field(3, ge=2, le=50)
+    max_clusters: int = Field(20, ge=1, le=100)
+
+
+class CalibrationSamplePayload(BaseModel):
+    text: str = Field(..., min_length=1)
+    expected_intent: str | None = None
+
+
+class CalibrateRequest(BaseModel):
+    specs: list[IntentSpecPayload] = Field(..., min_length=1, max_length=64)
+    samples: list[CalibrationSamplePayload] = Field(..., min_length=2, max_length=1000)
+    apply: bool = True
+
+
 def create_app(
     artifact_dir: Path | str = "artifacts",
     *,
@@ -69,14 +87,15 @@ def create_app(
         store = SQLiteSessionStore(sqlite_path) if sqlite_path else None
         active_orch = IntentGraphOrchestrator(OnnxIntentScorer(artifact_dir), session_store=store)
 
-    app = FastAPI(title="IntentGraph Zero-LLM Multi-Intent DAG Orchestrator", version="0.2.0")
+    app = FastAPI(title="IntentGraph Zero-LLM Multi-Intent DAG Orchestrator", version="0.3.0")
 
     @app.get("/health")
     def health() -> dict[str, Any]:
         return {
             "status": "ok",
-            "version": "0.2.0",
+            "version": "0.3.0",
             "active_sessions": active_orch.active_session_count,
+            "ood_buffer_size": len(active_orch.ood_buffer),
             "llm_disambiguator_configured": active_orch.disambiguator is not None,
         }
 
@@ -161,5 +180,22 @@ def create_app(
             return active_orch.retry_intent(session_id, req.intent_key).to_dict()
         except KeyError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+    @app.post("/v1/discover")
+    def discover_intents(req: DiscoverRequest) -> dict[str, Any]:
+        return active_orch.discover_emerging_intents(
+            req.utterances,
+            similarity_threshold=req.similarity_threshold,
+            min_cluster_size=req.min_cluster_size,
+            max_clusters=req.max_clusters,
+        ).to_dict()
+
+    @app.post("/v1/calibrate")
+    def calibrate_thresholds(req: CalibrateRequest) -> dict[str, Any]:
+        return active_orch.calibrate(
+            [s.model_dump() for s in req.specs],
+            [smp.model_dump() for smp in req.samples],
+            apply=req.apply,
+        ).to_dict()
 
     return app

@@ -119,7 +119,11 @@ class FourWayTriageEngine:
             )
 
         # 4. Out-of-domain / Irrelevant noise
-        if score.best_cosine < cfg.min_cosine_floor and score.margin < 0.14:
+        # A margin escape hatch only applies very close to the floor (>= 90% of floor);
+        # deeper OOD queries must never slip through just because runner-up cosine is near zero/negative.
+        if score.best_cosine < cfg.min_cosine_floor and (
+            score.best_cosine < (cfg.min_cosine_floor * 0.90) or score.margin < 0.14
+        ):
             # Near-boundary borderline spans can optionally flag LLM fallback without polluting the DAG
             near_boundary = score.best_cosine >= (cfg.min_cosine_floor - cfg.borderline_ood_band)
             return TriagedSpan(

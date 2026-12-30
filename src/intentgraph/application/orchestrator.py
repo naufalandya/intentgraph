@@ -2,12 +2,16 @@ from __future__ import annotations
 
 import threading
 import time
+from collections import deque
 from dataclasses import dataclass, field
 from typing import Any
 
+from intentgraph.application.calibrator import CalibrationReport, CalibrationSample, TriageCalibrator
+from intentgraph.application.discovery import DiscoveryReport, OpenIntentDiscoverer
 from intentgraph.application.ports import IntentScorer, LLMDisambiguator
 from intentgraph.domain.dag_scheduler import AUTH_NODE_KEY, PriorityDAGScheduler
-from intentgraph.domain.decomposer import DiscourseClauseDecomposer, extract_slots
+from intentgraph.domain.decomposer import DiscourseClauseDecomposer
+from intentgraph.domain.slots import RegexSlotExtractor, SlotExtractor
 from intentgraph.domain.models import (
     DependencyEdge,
     DependencyType,
@@ -155,9 +159,14 @@ class IntentGraphOrchestrator:
         scheduler: PriorityDAGScheduler | None = None,
         disambiguator: LLMDisambiguator | None = None,
         session_store: SessionStore | None = None,
+        slot_extractor: SlotExtractor | None = None,
+        max_ood_buffer: int = 5_000,
     ) -> None:
         self.scorer = scorer
-        self.decomposer = decomposer or DiscourseClauseDecomposer()
+        self.slot_extractor: SlotExtractor = slot_extractor or (
+            decomposer.slot_extractor if decomposer is not None else RegexSlotExtractor()
+        )
+        self.decomposer = decomposer or DiscourseClauseDecomposer(slot_extractor=self.slot_extractor)
         self.triage_engine = triage_engine or FourWayTriageEngine(
             TriageConfig(min_cosine_floor=scorer.min_cosine_floor)
         )
@@ -165,7 +174,48 @@ class IntentGraphOrchestrator:
         self.disambiguator = disambiguator
         self.session_store: SessionStore = session_store or InMemorySessionStore()
         self._lock = threading.RLock()
+        self._ood_buffer: deque[str] = deque(maxlen=max(10, max_ood_buffer))
         self.telemetry = OrchestratorTelemetry()
+
+    @property
+    def ood_buffer(self) -> list[str]:
+        with self._lock:
+            return list(self._ood_buffer)
+
+    def apply_calibration(self, config: TriageConfig) -> None:
+        """Hot-swap the triage thresholds thread-safely at runtime."""
+        with self._lock:
+            self.triage_engine = FourWayTriageEngine(config)
+
+    def calibrate(
+        self,
+        specs: list[IntentSpec | dict[str, Any]],
+        samples: list[CalibrationSample | dict[str, Any]],
+        *,
+        apply: bool = True,
+    ) -> CalibrationReport:
+        """Auto-calibrate OOD and ambiguity thresholds in <50ms from labeled examples."""
+        report = TriageCalibrator(self.scorer).fit(specs, samples, base_config=self.triage_engine.config)
+        if apply:
+            self.apply_calibration(report.tuned_config)
+        return report
+
+    def discover_emerging_intents(
+        self,
+        utterances: list[str] | None = None,
+        *,
+        similarity_threshold: float = 0.45,
+        min_cluster_size: int = 3,
+        max_clusters: int = 20,
+    ) -> DiscoveryReport:
+        """Cluster provided utterances (or accumulated OOD logs) to surface new unlabeled intent candidates."""
+        target = utterances if utterances is not None else self.ood_buffer
+        return OpenIntentDiscoverer(self.scorer).discover(
+            target,
+            similarity_threshold=similarity_threshold,
+            min_cluster_size=min_cluster_size,
+            max_clusters=max_clusters,
+        )
 
     @property
     def active_session_count(self) -> int:
@@ -443,7 +493,7 @@ class IntentGraphOrchestrator:
         specs_by_key = {s.key: s for s in specs}
         session.specs_by_key.update(specs_by_key)
 
-        turn_slots = extract_slots(text)
+        turn_slots = self.slot_extractor.extract(text)
         if turn_slots:
             session.shared_slots.update(turn_slots)
 
@@ -517,6 +567,9 @@ class IntentGraphOrchestrator:
                     control_actions.append({"action": "slot_provided", "slots": dict(sp.extracted_slots)})
                 else:
                     irrelevant_list.append(triaged)
+                    if triaged.reason != "greeting_or_filler":
+                        with self._lock:
+                            self._ood_buffer.append(sp.text)
                 continue
 
             if triaged.bucket == TriageBucket.AMBIGUOUS:
