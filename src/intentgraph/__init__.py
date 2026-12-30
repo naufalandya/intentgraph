@@ -16,6 +16,7 @@ from intentgraph.domain.models import (
     IntentSpec,
     IntentStatus,
     OrchestrationPlan,
+    SessionEvent,
     TrackedIntent,
     TriageBucket,
     TriagedSpan,
@@ -23,8 +24,13 @@ from intentgraph.domain.models import (
 from intentgraph.domain.triage import FourWayTriageEngine, TriageConfig
 from intentgraph.infrastructure.llm_fallback import OpenAICompatibleDisambiguator
 from intentgraph.infrastructure.onnx_scorer import OnnxIntentScorer
+from intentgraph.infrastructure.session_store import (
+    InMemorySessionStore,
+    SessionStore,
+    SQLiteSessionStore,
+)
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 __all__ = [
     "__version__",
@@ -38,6 +44,7 @@ __all__ = [
     "DiscourseRelation",
     "ExecutionWave",
     "FourWayTriageEngine",
+    "InMemorySessionStore",
     "IntentGraphOrchestrator",
     "IntentScorer",
     "IntentSpec",
@@ -48,8 +55,11 @@ __all__ = [
     "OrchestrationPlan",
     "OrchestratorTelemetry",
     "PriorityDAGScheduler",
+    "SQLiteSessionStore",
     "ScheduleResult",
+    "SessionEvent",
     "SessionState",
+    "SessionStore",
     "TrackedIntent",
     "TriageBucket",
     "TriageConfig",

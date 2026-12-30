@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "intentgraph"
-version = "0.1.0"
+version = "0.2.0"
 description = "Sub-5ms Zero-LLM Multi-Intent Decomposer, 4-Way Ambiguity/Noise Triage, Deterministic Dependency DAG Scheduler, and Stateful Dialogue Intent Tracker."
 readme = "README.md"
 license = { file = "LICENSE" }

@@ -14,6 +14,10 @@ from model2vec import StaticModel
 from intentgraph.domain.models import ClauseScore, IntentSpec
 
 _WORD_RE = re.compile(r"[a-z0-9]+")
+_GENERIC_TITLE_STOPWORDS = frozenset({
+    "cek", "tanya", "info", "lihat", "minta", "mau", "dan", "atau", "ke", "di", "yang", "untuk",
+    "check", "get", "find", "show", "search", "ask", "and", "or", "to", "for", "the", "a", "of",
+})
 
 
 def _l2_normalize(arr: np.ndarray) -> np.ndarray:
@@ -72,7 +76,7 @@ class OnnxIntentScorer:
         )
 
         self._rule_cache_size = rule_cache_size
-        self._rule_cache: OrderedDict[str, tuple[list[str], np.ndarray, np.ndarray, list[set[str]]]] = OrderedDict()
+        self._rule_cache: OrderedDict[str, tuple[list[str], np.ndarray, np.ndarray, list[set[str]], list[set[str]]]] = OrderedDict()
 
         # Full warmup so request #1 runs at sub-millisecond latency
         w = _l2_normalize(self.backbone.encode("warmup")).astype(np.float32)[np.newaxis, :]
@@ -86,7 +90,7 @@ class OnnxIntentScorer:
 
     def _get_or_encode_rules(
         self, specs: list[IntentSpec]
-    ) -> tuple[list[str], np.ndarray, np.ndarray, list[set[str]]]:
+    ) -> tuple[list[str], np.ndarray, np.ndarray, list[set[str]], list[set[str]]]:
         sig_payload = json.dumps([(s.key, s.label, s.description) for s in specs], ensure_ascii=False)
         cache_key = hashlib.blake2b(sig_payload.encode("utf-8"), digest_size=12).hexdigest()
         hit = self._rule_cache.get(cache_key)
@@ -98,9 +102,16 @@ class OnnxIntentScorer:
         rule_texts = [s.to_rule_text() for s in specs]
         embs = _l2_normalize(self.backbone.encode(rule_texts)).astype(np.float32)
         projected = self._r_sess.run(["projected"], {"embedding": np.ascontiguousarray(embs)})[0]
-        token_sets = [set(_WORD_RE.findall(rt.lower())) for rt in rule_texts]
+        title_sets = [
+            {w for w in _WORD_RE.findall(f"{s.key.replace('_', ' ')} {s.label}".lower()) if len(w) >= 3 and w not in _GENERIC_TITLE_STOPWORDS}
+            for s in specs
+        ]
+        token_sets = [
+            {w for w in _WORD_RE.findall(rt.lower()) if len(w) >= 3 and w not in _GENERIC_TITLE_STOPWORDS}
+            for rt in rule_texts
+        ]
 
-        val = (keys, projected, embs, token_sets)
+        val = (keys, projected, embs, title_sets, token_sets)
         self._rule_cache[cache_key] = val
         if len(self._rule_cache) > self._rule_cache_size:
             self._rule_cache.popitem(last=False)
@@ -110,7 +121,7 @@ class OnnxIntentScorer:
         if not clauses or not specs:
             return []
 
-        keys, rule_proj, rule_raw, rule_tokens = self._get_or_encode_rules(specs)
+        keys, rule_proj, rule_raw, title_tokens, rule_tokens = self._get_or_encode_rules(specs)
 
         # Single vectorized pass for ALL clauses (both intent projection AND sentiment!)
         q_raw = _l2_normalize(self.backbone.encode(clauses)).astype(np.float32)
@@ -129,11 +140,15 @@ class OnnxIntentScorer:
             cos_row = cos_mat[i]
             q_words = set(_WORD_RE.findall(clause_text.lower()))
             if q_words:
-                lex_boost = np.array(
-                    [0.06 * (len(q_words & rset) / max(1, min(len(q_words), 6))) for rset in rule_tokens],
+                title_boost = np.array(
+                    [0.12 * (len(q_words & tset) / max(1, min(len(tset), 2))) if tset else 0.0 for tset in title_tokens],
                     dtype=np.float64,
                 )
-                fused = cos_row + lex_boost
+                desc_boost = np.array(
+                    [0.05 * (len(q_words & rset) / max(1, min(len(q_words), 6))) if rset else 0.0 for rset in rule_tokens],
+                    dtype=np.float64,
+                )
+                fused = cos_row + title_boost + desc_boost
             else:
                 fused = cos_row
 

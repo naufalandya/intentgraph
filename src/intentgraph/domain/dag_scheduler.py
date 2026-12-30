@@ -59,7 +59,7 @@ class PriorityDAGScheduler:
         active_nodes: dict[str, TrackedIntent] = {
             k: n
             for k, n in nodes.items()
-            if n.status not in {IntentStatus.CANCELLED, IntentStatus.COMPLETED}
+            if n.status not in {IntentStatus.CANCELLED, IntentStatus.COMPLETED, IntentStatus.SKIPPED}
         }
         if not active_nodes:
             return ScheduleResult((), (), (), (), ())
@@ -238,6 +238,26 @@ class PriorityDAGScheduler:
                     node.status = IntentStatus.WAITING_SLOTS
                 else:
                     node.status = IntentStatus.READY
+
+            # Human-readable deterministic scheduling explainability
+            spec_k = specs_by_key.get(k)
+            tier_val = 0 if (node.synthetic or k == AUTH_NODE_KEY) else (spec_k.priority_tier if spec_k else 2)
+            reasons = [f"tier={tier_val}", f"wave={wave_idx[k]}"]
+            if node.synthetic or k == AUTH_NODE_KEY:
+                reasons.append("auto_auth_gate")
+            if node.sentiment == "negative":
+                reasons.append("urgent_negative_sentiment")
+            if memo_depth[k] > 0:
+                reasons.append(f"critical_path_depth={memo_depth[k]}")
+            if node.explicit_priority_rank is not None and node.explicit_priority_rank >= 0:
+                reasons.append(f"explicit_rank={node.explicit_priority_rank}")
+            if blockers:
+                blk_str = ",".join(blockers)
+                if node.condition:
+                    reasons.append(f"blocked_by=[{blk_str}](if:{node.condition})")
+                else:
+                    reasons.append(f"blocked_by=[{blk_str}]")
+            node.rank_reason = "; ".join(reasons)
 
             waves_bucket[wave_idx[k]].append(k)
             ordered_plan.append(node)

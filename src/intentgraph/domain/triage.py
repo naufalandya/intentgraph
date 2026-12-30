@@ -136,11 +136,23 @@ class FourWayTriageEngine:
             )
 
         # 5. Competing-intent margin collapse (two intents nearly tied & confidence below clear bar)
+        # Exception: if the clause supplies an explicit operational slot (e.g. #8812) AND matches key/label tokens
+        # of the top intent (e.g. 'cek resi' / 'tracking'), it carries concrete disambiguating evidence.
+        best_spec = specs_by_key.get(score.best_key)
+        has_slot_evidence = bool(
+            span.extracted_slots
+            and best_spec is not None
+            and (
+                any(s in span.extracted_slots for s in best_spec.required_slots)
+                or any(tok in span.text.lower() for tok in best_spec.key.lower().split("_") if len(tok) >= 4)
+            )
+        )
         if (
             len(specs_by_key) > 1
             and score.second_key is not None
             and score.margin < cfg.ambiguity_margin
             and score.confidence < cfg.clear_confidence
+            and not has_slot_evidence
         ):
             lbl1 = specs_by_key[score.best_key].label or score.best_key
             lbl2 = specs_by_key[score.second_key].label or score.second_key

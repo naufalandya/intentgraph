@@ -35,6 +35,7 @@ class IntentStatus(str, Enum):
     WAITING_CLARIFICATION = "waiting_clarification"
     BLOCKED = "blocked"
     COMPLETED = "completed"
+    SKIPPED = "skipped"
     CANCELLED = "cancelled"
     FAILED = "failed"
 
@@ -203,6 +204,42 @@ class DependencyEdge:
             "condition": self.condition,
         }
 
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> DependencyEdge:
+        return cls(
+            source=str(data["source"]),
+            target=str(data["target"]),
+            edge_type=DependencyType(data["edge_type"]),
+            condition=data.get("condition"),
+        )
+
+
+@dataclass(frozen=True)
+class SessionEvent:
+    """Append-only audit event recorded for session state transitions and replay."""
+
+    turn: int
+    event_type: str
+    intent_key: str | None = None
+    detail: dict[str, Any] = field(default_factory=dict)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "turn": self.turn,
+            "event_type": self.event_type,
+            "intent_key": self.intent_key,
+            "detail": dict(self.detail),
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> SessionEvent:
+        return cls(
+            turn=int(data.get("turn", 0)),
+            event_type=str(data.get("event_type", "")),
+            intent_key=data.get("intent_key"),
+            detail=dict(data.get("detail") or {}),
+        )
+
 
 @dataclass
 class TrackedIntent:
@@ -228,6 +265,7 @@ class TrackedIntent:
     turn_updated: int = 1
     error_message: str | None = None
     result_summary: str | None = None
+    rank_reason: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -248,7 +286,33 @@ class TrackedIntent:
             "turn_updated": self.turn_updated,
             "error_message": self.error_message,
             "result_summary": self.result_summary,
+            "rank_reason": self.rank_reason,
         }
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> TrackedIntent:
+        return cls(
+            intent_key=str(data["intent_key"]),
+            label=str(data.get("label", "")),
+            status=IntentStatus(data["status"]),
+            execution_rank=data.get("execution_rank"),
+            wave_index=data.get("wave_index"),
+            confidence=float(data.get("confidence", 0.0)),
+            sentiment=str(data.get("sentiment", "neutral")),
+            source_spans=list(data.get("source_spans") or []),
+            slots=dict(data.get("slots") or {}),
+            missing_slots=list(data.get("missing_slots") or []),
+            blocked_by=list(data.get("blocked_by") or []),
+            condition=data.get("condition"),
+            synthetic=bool(data.get("synthetic", False)),
+            mention_order=int(data.get("mention_order", 0)),
+            explicit_priority_rank=data.get("explicit_priority_rank"),
+            turn_added=int(data.get("turn_added", 1)),
+            turn_updated=int(data.get("turn_updated", 1)),
+            error_message=data.get("error_message"),
+            result_summary=data.get("result_summary"),
+            rank_reason=data.get("rank_reason"),
+        )
 
 
 @dataclass(frozen=True)

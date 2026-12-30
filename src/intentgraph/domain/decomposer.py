@@ -4,6 +4,15 @@ import re
 
 from intentgraph.domain.models import ClauseSpan, DiscourseRelation
 
+# Strip invisible Unicode zero-width / BiDi / control characters for adversarial hygiene
+_INVISIBLE_CTRL_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f\u200b-\u200f\u202a-\u202e\ufeff]")
+
+# Pure connector-only orphan fragments (never emit as standalone clauses)
+_ORPHAN_CONNECTOR_RE = re.compile(
+    r"^(?:and\s+then|and\s+also|and|then|also|plus|next|finally|lalu|terus|trus|kemudian|dan|sama|sekalian|abis\s+itu|setelah\s+itu|oh\s+ya|btw|kalau|jika|if)[\s,]*$",
+    re.IGNORECASE,
+)
+
 # Numbered/bulleted list prefix (e.g. "1. cek saldo", "2) ganti pin", "- cek promo")
 _LIST_SPLIT_RE = re.compile(r"(?:^|\n)\s*(?:\d+[\.\)]\s+|[-*•]\s+)")
 
@@ -14,22 +23,23 @@ _SENTENCE_SPLIT_RE = re.compile(r"(?<!\d)(?<!No)(?<!no)(?<!Dr)(?<!dr)(?<!Rp)(?<!
 _CLAUSE_BOUNDARY_RE = re.compile(
     r"""
     (?P<cancel>
-        (?:,\s*)?\b(?:eh\s+gak\s+jadi|eh\s+ga\s+jadi|gak\s+jadi|ga\s+jadi|batalin\s+aja|batalin|batalkan|cancel\s+aja|actually\s+cancel|never\s*mind|forget\s+about|skip\s+the)\b
+        (?:,\s*)?\b(?:eh\s+gak\s+jadi|eh\s+ga\s+jadi|eh\s+nggak\s+jadi|gak\s+jadi|ga\s+jadi|nggak\s+jadi|ga\s+usah|gak\s+usah|skip\s+aja|batalin\s+aja|batalin|batalkan|cancel\s+aja|actually\s+cancel|never\s*mind|forget\s+about|skip\s+the)\b
     )
     |(?P<prioritize>
         (?:,\s*)?\b(?:yang\s+paling\s+penting|paling\s+penting|paling\s+urgent|prioritasin|prioritaskan|most\s+importantly|top\s+priority)\b
     )
     |(?P<conditional>
-        (?:,\s*)?\b(?:kalau\s+emang|kalau\s+memang|kalo\s+emang|kalau|kalo|jika|apabila|if)\b
+        (?:,\s*)?(?:(?:and\s+then|lalu|terus|trus|then)\s+)?\b(?:kalau\s+emang|kalau\s+memang|kalo\s+emang|kalau|kalo|jika|apabila|(?<!check\s)(?<!see\s)(?<!know\s)(?<!ask\s)(?<!wonder\s)if)\b
     )
     |(?P<sequential>
-        (?:,\s*)?\b(?:setelah\s+itu|abis\s+itu|habis\s+itu|sesudah\s+itu|baru\s+kemudian|and\s+then|after\s+that|lalu|terus|trus|kemudian|then|next|finally)\b
+        (?:,\s*)?\b(?:setelah\s+itu|abis\s+itu|habis\s+itu|sesudah\s+itu|baru\s+kemudian|and\s+then|after\s+that|lalu|kemudian|then|next|finally|(?<!naik\s)(?<!turun\s)(?<!jalan\s)(?<!muter\s)(?<!error\s)(?<!loading\s)(?<!macet\s)(?<!hujan\s)(?<!rusak\s)(?:terus|trus))\b
     )
     |(?P<parallel>
-        (?:,\s*)?\b(?:oh\s+ya|oh\s+iya|oia|satu\s+lagi|selain\s+itu|dan\s+juga|sama\s+mau|sama\s+tolong|sama\s+cek|sama\s+ganti|sama\s+tanya|sekalian|btw|by\s+the\s+way|and\s+also|as\s+well\s+as|also|plus)\b
-        |,\s*(?:and\s+)?(?=(?:list|show|play|find|book|add|rate|get|check|give|tell|search|what|how|where|when|can|could|please|tolong|cek|mau|minta|ganti|ubah|hapus|batal|pesan|booking|tanya|kirim|ajuin|ajukan|blokir|transfer)\b)
+        ,\s*\bsama\b
+        |(?:,\s*)?\b(?:oh\s+ya|oh\s+iya|oia|satu\s+lagi|selain\s+itu|dan\s+juga|sama\s+mau|sama\s+tolong|sama\s+cek|sama\s+ganti|sama\s+tanya|sama\s+cari|sama\s+ubah|sama\s+hapus|sekalian|btw|by\s+the\s+way|and\s+also|as\s+well\s+as|also|plus)\b
+        |,\s*(?:and\s+)?(?=(?:list|show|play|find|book|add|rate|get|check|give|tell|search|what|how|where|when|can|could|please|tolong|cek|mau|minta|ganti|ubah|hapus|batal|pesan|booking|tanya|kirim|ajuin|ajukan|blokir|transfer|cari)\b)
         |\s+and\s+(?=(?:list|show|play|find|book|add|rate|get|check|give|tell|search|what\s+is|what's|how\s+many|how\s+much|can\s+you|please|i\s+want|i\s+need|i'd\s+like)\b)
-        |\s+dan\s+(?=(?:tolong|cek|mau|minta|ganti|ubah|hapus|batal|pesan|booking|tanya|kirim|ajuin|ajukan|blokir|transfer|berapa|dimana|kapan|apakah)\b)
+        |\s+dan\s+(?=(?:tolong|cek|mau|minta|ganti|ubah|hapus|batal|pesan|booking|tanya|kirim|ajuin|ajukan|blokir|transfer|cari|berapa|dimana|kapan|apakah)\b)
     )
     """,
     re.IGNORECASE | re.VERBOSE,
@@ -178,12 +188,20 @@ def _split_sentence_on_discourse(sentence: str, base_offset: int) -> list[tuple[
 class DiscourseClauseDecomposer:
     """Bilingual (Bahasa Indonesia + English) Discourse-Aware Atomic Clause Decomposer.
 
-    Splits messy 1..15+ intent messages into atomic `ClauseSpan` units while preserving
+    Splits messy 1..32 intent messages into atomic `ClauseSpan` units while preserving
     explicit sequential, conditional, parallel, cancellation, and prioritization relations.
+    Enforces input length and clause-count bounds against adversarial/DoS payloads.
     """
+
+    def __init__(self, *, max_text_chars: int = 8192, max_clauses: int = 32) -> None:
+        self.max_text_chars = max_text_chars
+        self.max_clauses = max_clauses
 
     def decompose(self, text: str) -> list[ClauseSpan]:
         if not text or not text.strip():
+            return []
+        text = _INVISIBLE_CTRL_RE.sub("", text)[: self.max_text_chars]
+        if not text.strip():
             return []
 
         # Step 1: Check if text uses numbered/bulleted multi-line items
@@ -213,8 +231,10 @@ class DiscourseClauseDecomposer:
         for sent_idx, (sent, base_off, list_rank) in enumerate(list_blocks):
             pieces = _split_sentence_on_discourse(sent, base_off)
             for p_idx, (ctext, s_off, e_off, rel, marker, cond_txt) in enumerate(pieces):
-                if len(ctext) < 2:
+                if len(ctext) < 2 or _ORPHAN_CONNECTOR_RE.match(ctext):
                     continue
+                if len(spans) >= self.max_clauses:
+                    return spans
                 # Sentence 2+ without explicit marker defaults to PARALLEL unless prior was ROOT
                 effective_rel = rel
                 if sent_idx > 0 and p_idx == 0 and rel == DiscourseRelation.ROOT:

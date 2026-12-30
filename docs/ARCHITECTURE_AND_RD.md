@@ -59,13 +59,19 @@ Invariants verified across 50 randomized 10-intent property tests (`tests/test_d
 
 | Engine | Micro-F1 | Recall | Hard Constraint Violations | Noise Catch | Ambiguity Catch | `p50` Latency | `p95` Latency |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **`intentgraph` (Zero-LLM)** | **0.9550** | `53/58` (`91.4%`) | **`3/28` (`10.7%`)** | **`5/5`** | **`3/3`** | **`1.41 ms`** | **`1.89 ms`** |
-| `Ollama llama3.2:3b` | `0.8624` | `47/58` (`81.0%`) | `19/28` (`67.9%`) | `4/5` | `1/3` | `1,018.72 ms` | `1,677.32 ms` |
-| `Ollama qwen2.5:7b` | `0.9913` | `57/58` (`98.3%`) | `17/28` (`60.7%`) | `4/5` | `3/3` | `4,098.05 ms` | `5,328.31 ms` |
+| **`intentgraph v0.2` (Zero-LLM)** | **0.9825** | `56/58` (`96.6%`) | **`2/28` (`7.1%`)** | **`5/5`** | **`3/3`** | **`2.26 ms`** | **`3.51 ms`** |
+| `Ollama llama3.2:3b` | `0.8624` | `47/58` (`81.0%`) | `19/28` (`67.9%`) | `4/5` | `1/3` | `1,036.05 ms` | `1,661.89 ms` |
+| `Ollama qwen2.5:7b` | `0.9913` | `57/58` (`98.3%`) | `17/28` (`60.7%`) | `4/5` | `3/3` | `4,138.54 ms` | `5,688.02 ms` |
 
 ### Official `MixSNIPS_clean` Zero-Shot (`benchmarks/mixsnips_zero_shot_results.json`)
-- **2,199 utterances (`1,749` multi-intent):** `90.11%` Precision, `78.01%` Recall, **`83.62%` Micro-F1**, `61.03%` exact-set accuracy, **`0.592 ms` p50 CPU**, **`1,631 req/s`** — achieved zero-shot without training on MixSNIPS.
+- **2,199 utterances (`1,749` multi-intent):** `91.36%` Precision, `79.11%` Recall, **`84.80%` Micro-F1**, `62.30%` exact-set accuracy, **`0.645 ms` p50 CPU**, **`1,508 req/s`** — achieved zero-shot without training on MixSNIPS.
+
+### Production Hardening Added in `v0.2.0`
+- **Concurrency & Durability:** `threading.RLock`, bounded LRU+TTL `InMemorySessionStore`, and WAL `SQLiteSessionStore` with explicit `contextlib.closing` connection cleanup.
+- **Webhook Idempotency & Branch Pruning:** `idempotency_key` deduplication prevents double mutations on retries; `condition_outcomes` on `mark_completed()` transitions negated conditional branches to `IntentStatus.SKIPPED`.
+- **Explainability & Observability:** Every planned node includes `rank_reason`; every session maintains an append-only `SessionEvent` log exposed via `/v1/sessions/{id}/events` alongside Prometheus `/metrics`.
+- **Adversarial & Linguistic Guards:** Hard `max_text_chars` / `max_clauses` DoS caps, invisible Unicode/BiDi stripping, interrogative `"check if"` & adverbial `"naik terus"` non-split guards, and stopword-filtered domain-noun title boosting.
 
 ### Honest Limitations & Production Guidance
-1. **Cross-lingual recall gap on dense English clauses vs. Indonesian specs:** On the stress suite, `intentgraph` had `100%` precision (`0` false positives) and `0%` ordering violations on every recalled intent pair, but missed `5/58` clauses (predominantly English clauses matched against Indonesian descriptions). Pair `intentgraph` with `OpenAICompatibleDisambiguator` if your workflows require `>98%` recall on ambiguous cross-lingual phrasing.
+1. **Cross-lingual recall edge cases:** `intentgraph v0.2` achieved `100%` precision (`0` false positives), `0%` ordering violations on every recalled intent pair, and `56/58` (`96.6%`) recall — missing only `2/58` cross-lingual English-to-Indonesian clauses. Pair `intentgraph` with `OpenAICompatibleDisambiguator` when workflows require near-100% recall on ambiguous cross-lingual phrasing.
 2. **Deterministic DAG beats LLM planning even when an LLM is used for NLU:** Even if an organization uses a 7B+ LLM for clause understanding, **never let the LLM decide final execution ordering or auth gating** — feed extracted intents into `PriorityDAGScheduler` to guarantee `0%` dependency violations.

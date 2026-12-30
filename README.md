@@ -4,7 +4,7 @@
 
 Real user messages rarely contain a single clean intent. A single WhatsApp or support message often mixes **2 to 10 simultaneous intents**, irrelevant chitchat, vague/underspecified clauses (*"yang kemarin itu gimana ya?"*), conditional logic (*"cek resi dulu, kalau hilang sekalian refund"*), and mid-conversation cancellations (*"eh refund gak jadi"*).
 
-`intentgraph` replaces fragile, slow (`1–5 second`) LLM planning loops with a deterministic **5-pillar CPU pipeline** (`656.5 KB` ONNX heads + `Model2Vec` static multilingual embeddings, zero PyTorch required for inference) that turns messy multi-intent text into a verified, cycle-free **Execution DAG & Parallel Wave Plan** in **`1.41 ms` p50 CPU** — while keeping an optional confidence-gated LLM disambiguator strictly for `AMBIGUOUS` clauses.
+`intentgraph` replaces fragile, slow (`1–5 second`) LLM planning loops with a production-hardened, deterministic **5-pillar CPU pipeline** (`656.5 KB` ONNX heads + `Model2Vec` static multilingual embeddings, zero PyTorch required for inference) featuring thread-safe locking, crash-safe WAL SQLite session persistence, webhook idempotency keys, conditional branch pruning (`SKIPPED`), Prometheus `/metrics`, and an optional confidence-gated LLM disambiguator strictly for `AMBIGUOUS` clauses.
 
 ---
 
@@ -34,11 +34,11 @@ Evaluated on [bench_10intent_vs_ollama.py](benchmarks/bench_10intent_vs_ollama.p
 
 | Engine | Paradigm | Intent Precision | Intent Recall | Intent Micro-F1 | Hard Dependency & Priority Violations | Noise Catch | Ambiguity Catch | Latency `p50` | Latency `p95` | 10-Scenario Wall Time |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **`intentgraph` (Zero-LLM ONNX + DAG)** | **Zero-LLM ONNX + Kahn DAG** | **`100.0%`** | **`91.38%`** (`53/58`) | **`0.9550`** | **`10.7%`** (`3/28`, **0% on recalled pairs**) | **`5/5` (`100%`)** | **`3/3` (`100%`)** | **`1.41 ms`** | **`1.89 ms`** | **`14.9 ms`** |
-| `Ollama llama3.2:3b` (`Q4_K_M`, `2.0 GB`) | Local 3B LLM | `92.16%` | `81.03%` (`47/58`) | `0.8624` | **`67.9%`** (`19/28` violated) | `4/5` (`80%`) | `1/3` (`33%`) | `1,018.72 ms` | `1,677.32 ms` | `11,061.0 ms` |
-| `Ollama qwen2.5:7b` (`Q4_K_M`, `4.7 GB`) | Local 7B LLM | `100.0%` | `98.28%` (`57/58`) | `0.9913` | **`60.7%`** (`17/28` violated) | `4/5` (`80%`) | `3/3` (`100%`) | `4,098.05 ms` | `5,328.31 ms` | `38,751.4 ms` |
+| **`intentgraph v0.2` (Zero-LLM ONNX + DAG)** | **Zero-LLM ONNX + Kahn DAG** | **`100.0%`** | **`96.55%`** (`56/58`) | **`0.9825`** | **`7.1%`** (`2/28`, **0% on recalled pairs**) | **`5/5` (`100%`)** | **`3/3` (`100%`)** | **`2.26 ms`** | **`3.51 ms`** | **`23.0 ms`** |
+| `Ollama llama3.2:3b` (`Q4_K_M`, `2.0 GB`) | Local 3B LLM | `92.16%` | `81.03%` (`47/58`) | `0.8624` | **`67.9%`** (`19/28` violated) | `4/5` (`80%`) | `1/3` (`33%`) | `1,036.05 ms` | `1,661.89 ms` | `11,120.7 ms` |
+| `Ollama qwen2.5:7b` (`Q4_K_M`, `4.7 GB`) | Local 7B LLM | `100.0%` | `98.28%` (`57/58`) | `0.9913` | **`60.7%`** (`17/28` violated) | `4/5` (`80%`) | `3/3` (`100%`) | `4,138.54 ms` | `5,688.02 ms` | `40,162.5 ms` |
 
-**Key takeaway:** Even when a 7B LLM (`qwen2.5:7b`, `4.1 s` per request) extracts `57/58` intents, it still **violates `60.7%` of hard dependency, auth-gate, and priority ordering constraints**. `intentgraph` enforces topological, safety-tier, and auth invariants deterministically in **`1.41 ms` (`2,906x` faster than `qwen2.5:7b` and `722x` faster than `llama3.2:3b`)**.
+**Key takeaway:** `intentgraph v0.2` reaches **`0.9825` Micro-F1** (`56/58` recalled vs `57/58` for `qwen2.5:7b`) while cutting hard dependency/auth/priority violations from **`60.7%` down to `7.1%` (`0%` on recalled pairs)** at **`2.26 ms` p50 (`1,831x` faster than `qwen2.5:7b`)**.
 
 ### 2. Official Public Multi-Intent SLU Benchmark (`MixSNIPS_clean`, Pure Zero-Shot)
 
@@ -47,12 +47,12 @@ Evaluated directly on all **2,199 real test utterances** from `MixSNIPS_clean/te
 | Metric | Result (Pure CPU, Zero-Shot) |
 | :--- | :---: |
 | Total Test Utterances | `2,199` (`1,749` multi-intent) |
-| Precision | **90.11%** |
-| Recall | **78.01%** |
-| Micro-F1 | **83.62%** |
-| Exact-Set Match Accuracy | **61.03%** |
-| Latency `p50` / `p95` | **0.592 ms / 0.886 ms** |
-| Sustained Throughput | **1,631 utterances/sec** (`1.35 s` total) |
+| Precision | **91.36%** |
+| Recall | **79.11%** |
+| Micro-F1 | **84.80%** |
+| Exact-Set Match Accuracy | **62.30%** |
+| Latency `p50` / `p95` | **0.645 ms / 0.947 ms** |
+| Sustained Throughput | **1,508 utterances/sec** (`1.46 s` total) |
 
 ---
 
@@ -71,11 +71,12 @@ Evaluated directly on all **2,199 real test utterances** from `MixSNIPS_clean/te
    - Enforces `depends_on` prerequisites, conditional discourse edges, `mutex_with` conflict detection, and safe cycle breaking (weakest discourse edge broken first; auth/safety edges preserved).
    - Orders ready intents via Kahn's Algorithm + Min-Heap: **Safety/Auth Tier (`0`) → Urgent/Negative Sentiment (`1`) → Read Before Mutate → Critical-Path Depth → Explicit User Rank → Mention Order**.
    - Outputs both `ordered_plan` (`1..N`) and parallel `execution_waves` (`Wave 0..K`) plus Mermaid DAG export (`plan.to_mermaid()`).
-4. **Multi-Turn Stateful Intent Tracker (`IntentGraphOrchestrator`)**
-   - Tracks full intent lifecycle (`PENDING`, `READY`, `WAITING_SLOTS`, `BLOCKED`, `IN_PROGRESS`, `COMPLETED`, `CANCELLED`, `FAILED`).
-   - Deduplicates repeated intents across turns, propagates newly supplied slots opportunistically across blocked intents, unblocks dependent waves on `mark_completed()`, and isolates partial failures on `mark_failed()`.
-5. **Optional Confidence-Gated LLM Disambiguator (`OpenAICompatibleDisambiguator`)**
-   - Invoked strictly on `AMBIGUOUS` clauses (`0` LLM calls on clear actionable or irrelevant clauses).
+4. **Production-Hardened Multi-Turn Stateful Tracker (`IntentGraphOrchestrator`)**
+   - Full lifecycle state machine (`PENDING`, `READY`, `WAITING_SLOTS`, `BLOCKED`, `IN_PROGRESS`, `COMPLETED`, `SKIPPED`, `CANCELLED`, `FAILED`) with deterministic `rank_reason` explainability and append-only `SessionEvent` audit log.
+   - **Conditional Branch Pruning:** Passing `condition_outcomes={"retur_refund": False}` on `mark_completed("cek_resi")` prunes negated conditional branches cleanly to `SKIPPED`.
+   - **Crash-Safe Persistence & Concurrency:** Reentrant locking (`RLock`), bounded LRU+TTL `InMemorySessionStore`, zero-dependency WAL `SQLiteSessionStore`, webhook `idempotency_key` deduplication, localized `retry_intent`, and DoS/Unicode zero-width sanitization (`max_text_chars`, `max_clauses`).
+5. **Observability & Optional Confidence-Gated LLM Disambiguator**
+   - Native Prometheus `/metrics`, `/v1/telemetry`, `/v1/sessions/{id}/events`, and `OpenAICompatibleDisambiguator` invoked strictly on `AMBIGUOUS` clauses (`0` LLM calls on clear actionable or irrelevant clauses).
 
 ---
 
@@ -139,7 +140,7 @@ p4 = orch.mark_failed("sess-42", "cek_resi", error_message="Courier API 504 time
 ### 3. HTTP Microservice & CLI
 
 ```bash
-# Start FastAPI server (/v1/plan, /v1/sessions/{id}/turn, /complete, /fail, /v1/telemetry, /health)
+# Start FastAPI server (/v1/plan, /v1/sessions/{id}/turn, /complete, /fail, /retry, /events, /metrics, /v1/telemetry, /health)
 intentgraph serve --artifact-dir artifacts --host 127.0.0.1 --port 8091
 
 # CLI planning with Mermaid DAG output
@@ -151,7 +152,7 @@ intentgraph plan "Cek saldo dulu lalu transfer dana ke BCA" --specs specs.json -
 ## Testing & Reproducing Benchmarks
 
 ```bash
-# Full test suite (77 unit, 50 randomized 10-intent DAG property, multi-turn, API & CLI tests)
+# Full test suite (86 unit, 50 randomized 10-intent DAG property, SQLite persistence, concurrency, adversarial, API & CLI tests)
 pytest -v
 
 # Reproduce MixSNIPS_clean (2,199 utterances) zero-shot benchmark
