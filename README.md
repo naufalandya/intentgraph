@@ -134,6 +134,36 @@ print("Ambiguous:", [(s.span.text, s.clarification_prompt) for s in plan.ambiguo
 print(plan.to_mermaid())
 ```
 
+#### Actual Output (`2.392 ms` CPU, Zero-LLM)
+
+```json
+{
+  "ordered_plan": [
+    { "execution_rank": 1, "wave_index": 0, "intent_key": "verify_identity", "status": "ready",   "rank_reason": "tier=0; wave=0; auto_auth_gate; critical_path_depth=1" },
+    { "execution_rank": 2, "wave_index": 0, "intent_key": "komplain",        "status": "ready",   "rank_reason": "tier=1; wave=0; urgent_negative_sentiment" },
+    { "execution_rank": 3, "wave_index": 0, "intent_key": "cek_resi",        "status": "ready",   "rank_reason": "tier=2; wave=0; urgent_negative_sentiment; critical_path_depth=2", "slots": { "order_id": "8812", "city": "Bandung" } },
+    { "execution_rank": 4, "wave_index": 1, "intent_key": "retur_refund",    "status": "blocked", "rank_reason": "tier=2; wave=1; urgent_negative_sentiment; critical_path_depth=1; blocked_by=[cek_resi](if:kalau emang hilang)" },
+    { "execution_rank": 5, "wave_index": 2, "intent_key": "stok_ukuran",     "status": "blocked", "rank_reason": "tier=2; wave=2; blocked_by=[retur_refund]" },
+    { "execution_rank": 6, "wave_index": 1, "intent_key": "ganti_alamat",    "status": "blocked", "rank_reason": "tier=2; wave=1; blocked_by=[verify_identity]" },
+    { "execution_rank": 7, "wave_index": 0, "intent_key": "cek_promo",       "status": "ready",   "rank_reason": "tier=3; wave=0" }
+  ],
+  "execution_waves": [
+    { "wave_index": 0, "intent_keys": ["verify_identity", "komplain", "cek_resi", "cek_promo"], "parallelizable": true },
+    { "wave_index": 1, "intent_keys": ["retur_refund", "ganti_alamat"], "parallelizable": true },
+    { "wave_index": 2, "intent_keys": ["stok_ukuran"], "parallelizable": false }
+  ],
+  "ambiguous_spans": [
+    { "text": "yang kemarin itu gimana ya", "reason": "deictic_underspecified_intent", "needs_llm_fallback": true, "clarification_prompt": "Maksud dari 'yang kemarin itu gimana ya' mengacu pada permintaan yang mana?" }
+  ],
+  "irrelevant_spans": [
+    { "text": "Halo min, gila macet banget Jakarta hari ini", "reason": "out_of_domain(cos=0.120<0.212)", "needs_llm_fallback": false }
+  ],
+  "latency_ms": 2.392
+}
+```
+
+Full JSON payloads, rendered Mermaid DAG, 4-turn stateful lifecycle walkthrough, and HTTP `curl` examples: **[docs/EXAMPLES.md](docs/EXAMPLES.md)**.
+
 ### 2. Durable Multi-Turn Tracking with Idempotency & Conditional Branch Pruning
 
 ```python
@@ -179,6 +209,7 @@ intentgraph plan "Cek saldo dulu lalu transfer dana ke BCA" --specs specs.json -
 ## Documentation
 
 - **[Why IntentGraph Exists](docs/WHY_IT_EXISTS.md)** — Production failure modes of single-intent routers and autoregressive LLM planners.
+- **[Live Input & Output Examples](docs/EXAMPLES.md)** — Real JSON payloads, Mermaid DAG output, 4-turn stateful slot propagation & conditional `SKIPPED` pruning walkthrough, and HTTP `curl` examples.
 - **[Scaling Degradation Study ($K = 1 \dots 10$)](docs/SCALING_BENCHMARK.md)** — Exact per-$K$ accuracy, DAG violation, and latency curves (`intentgraph` vs `llama3.2:3b` vs `qwen2.5:7b` + `MixSNIPS_clean` per-$K$ breakdown).
 - **[Architecture & R&D Analysis](docs/ARCHITECTURE_AND_RD.md)** — Five-pillar internals, Kahn's priority tuple, cycle breaking, and honest trade-offs.
 - **[Production Deployment & Operations Guide](docs/PRODUCTION_GUIDE.md)** — WAL SQLite vs LRU/TTL stores, webhook idempotency, conditional pruning, adversarial bounds, and Prometheus alerting.
